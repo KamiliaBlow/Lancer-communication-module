@@ -1,14 +1,19 @@
-import { LancerCommunicator } from './communicator.js';
+import { LancerCommunicator, MODULE_ID } from './communicator.js';
 
 /**
- * Регистрирует публичное API модуля для доступа из макросов
+ * Регистрирует публичный API модуля для доступа из макросов
  */
 export function registerAPI() {
-    game.modules.get('lancer-communicator').api = {
+    game.modules.get(MODULE_ID).api = {
         /**
          * Открывает диалог настроек коммуникатора
          */
         openCommunicatorSettings: LancerCommunicator.openCommunicatorSettings.bind(LancerCommunicator),
+
+        /**
+         * Открывает журнал отправленных сообщений
+         */
+        openSaveMessagesDialog: LancerCommunicator.openSaveMessagesDialog.bind(LancerCommunicator),
 
         /**
          * Отправляет сообщение коммуникатора всем подключённым клиентам
@@ -17,11 +22,14 @@ export function registerAPI() {
          * @param {string} message - Текст сообщения
          * @param {string} soundPath - Путь к звуковому файлу (опционально)
          * @param {string} voiceoverPath - Путь к файлу озвучки (опционально)
+         * @param {string} imagePath - Путь к прикреплённому изображению (опционально)
          * @param {string} style - Стиль сообщения (green, blue, yellow, red, damaged, undertale)
          * @param {number} fontSize - Размер шрифта в пикселях
          * @param {string|null} fontFamily - Семейство шрифта
          * @param {number|null} typingSpeed - Скорость печати (null = использовать глобальную)
          * @param {number|null} messageWidth - Ширина окна сообщения в процентах (20-90, null = глобальная)
+         * @param {boolean|null} postToChat - Дублировать в чат (null = настройка модуля)
+         * @param {boolean|null} postImageToChat - Показывать изображение в чате (null = настройка модуля)
          */
         sendCommunicatorMessage: LancerCommunicator.sendCommunicatorMessage.bind(LancerCommunicator),
 

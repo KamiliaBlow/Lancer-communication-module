@@ -20,6 +20,11 @@
         "SelectSound": "Select Sound",
         "DialingSound": "Dialing sound",
         "LastSelectSound": "Last selected sound",
+        "LastSelectImage": "Last selected image",
+        "LastVoiceover": "Last selected voiceover",
+        "LastMessageStyle": "Last selected message style",
+        "LastTypingSpeed": "Last typing speed",
+        "LastMessageWidth": "Last message box width",
         "ClearSound": "Clear Sound",
         "ImageSelect": "Image Selection",
         "SelectImage": "Select Image",
@@ -56,7 +61,6 @@
         "globalMessageWidthHint": "Global default width of the pop-up message box in percent (20% - 90%)",
         "MessageWidth": "Message Box Width",
         "MessageWidthHint": "Width of this pop-up message box in percent (20% - 90%)",
-        "FontSelect": "Font select",
         "EnableTextShake": "Enable Text Shake",
         "EnableTextShakeHint": "Toggle shaking animation for uppercase text",
         "EnterPortraitURL": "Enter image URL or path",
@@ -98,7 +102,18 @@
             "VoiceoverTooShort": "Voiceover file must be at least 3 seconds long!",
             "FileNotFound": "Selected file not found!",
             "MacroAlreadyExists": "A macro with this name already exists!",
-            "NoExportPermission": "You do not have permission to export the chat log"
+            "NoExportPermission": "You do not have permission to export the chat log",
+            "NoAccessPermission": "You do not have permission to access the message log"
+        },
+        "ChatCommand": {
+            "HelpTitle": "Lancer Communicator - Commands",
+            "HelpConfig": "<strong>/lcm</strong> or <strong>/lcm config</strong>: opens the communicator settings.",
+            "HelpLog": "<strong>/lcm log</strong> or <strong>/lcm history</strong>: opens the message log.",
+            "HelpSend": "<strong>/lcm send [Character] | [Message]</strong>: sends a message quickly. Use the vertical bar (|) to separate the character's name from the text.",
+            "HelpHelp": "<strong>/lcm help</strong>: shows this help.",
+            "Unknown": "Lancer Communicator: unknown command \"{cmd}\". Type \"/lcm help\" for help.",
+            "SendUsage": "Lancer Communicator: please specify a message. Usage: /lcm send [Character] | [Message]",
+            "EmptyMessage": "Lancer Communicator: the message is empty."
         }
     }
 }

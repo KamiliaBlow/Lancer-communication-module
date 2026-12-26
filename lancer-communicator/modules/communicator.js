@@ -1,3 +1,151 @@
+/** Идентификатор модуля */
+export const MODULE_ID = 'lancer-communicator';
+
+/** Таблица экранирования HTML-спецсимволов */
+const HTML_ESCAPES = { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' };
+
+/** Атрибут-маркер изображений, открывающихся в отдельном окне по клику */
+const POPOUT_ATTR = 'data-lcm-popout';
+
+/**
+ * Тело «быстрого» макроса коммуникатора.
+ *
+ * ВНИМАНИЕ: функция сериализуется в текст макроса через toString() и выполняется
+ * в глобальной области видимости Foundry. Внутри доступны только глобальные
+ * переменные Foundry и аргумент CONFIG — ссылаться на другие функции модуля нельзя.
+ * Отступ тела в 4 пробела при сериализации снимается.
+ *
+ * @param {Object} CONFIG - Параметры, зафиксированные при создании макроса
+ */
+async function lancerQuickMacro(CONFIG) {
+    const MODULE = 'lancer-communicator';
+    const globalTypingSpeed = game.settings.get(MODULE, 'globalTypingSpeed');
+    const defaultFontSize = game.settings.get(MODULE, 'messageFontSize') || CONFIG.fontSize;
+    const defaultMessageWidth = game.settings.get(MODULE, 'lastMessageWidth') || (CONFIG.messageWidth ?? 40);
+    const initialSpeed = CONFIG.typingSpeed ?? globalTypingSpeed;
+
+    const styleOptions = CONFIG.styles.map(s =>
+        `<option value="${s.value}" ${s.value === CONFIG.style ? 'selected' : ''}>${game.i18n.localize(s.i18nKey) || s.value}</option>`
+    ).join('');
+
+    let result = await new Promise((resolve) => {
+        new Dialog({
+            title: CONFIG.characterName,
+            content: `
+                <form class="lancer-communicator-dialog">
+                    <div class="lcm-form-group">
+                        <label>${game.i18n.localize('LANCER.Settings.MessageText')}</label>
+                        <textarea id="quickMessageInput" rows="4" style="width:100%"></textarea>
+                    </div>
+                    <div class="lcm-form-group">
+                        <label>${game.i18n.localize('LANCER.Settings.typingSpeed')} <small style="color:#999;">(${game.i18n.localize('LANCER.Settings.globalTypingSpeed')}: ${globalTypingSpeed})</small></label>
+                        <div class="lcm-input-group" style="align-items:center;">
+                            <input type="checkbox" id="quick-use-global-speed" checked style="width:auto;margin-right:5px;">
+                            <label for="quick-use-global-speed" style="font-weight:normal;font-size:12px;margin-right:10px;">${game.i18n.localize('LANCER.Settings.useGlobalSpeed')}</label>
+                        </div>
+                        <div class="lcm-input-group" id="quick-typing-speed-row" style="margin-top:5px;opacity:0.5;pointer-events:none;">
+                            <input type="range" id="quick-typing-speed-input" min="50" max="180" step="10" value="${initialSpeed}">
+                            <span id="quick-typing-speed-display">${initialSpeed}</span>
+                        </div>
+                    </div>
+                    <div class="lcm-form-group">
+                        <label>${game.i18n.localize('LANCER.Settings.FontSize')}</label>
+                        <div class="lcm-input-group">
+                            <input type="range" id="quick-font-size-input" min="10" max="32" step="1" value="${defaultFontSize}">
+                            <span id="quick-font-size-display">${defaultFontSize}px</span>
+                        </div>
+                    </div>
+                    <div class="lcm-form-group">
+                        <label>${game.i18n.localize('LANCER.Settings.MessageWidth')}</label>
+                        <div class="lcm-input-group">
+                            <input type="range" id="quick-message-width-input" min="20" max="90" step="5" value="${defaultMessageWidth}">
+                            <span id="quick-message-width-display">${defaultMessageWidth}%</span>
+                        </div>
+                    </div>
+                    <div class="lcm-form-group">
+                        <label>${game.i18n.localize('LANCER.Settings.MessageStyle')}</label>
+                        <select id="quick-style-select">${styleOptions}</select>
+                    </div>
+                </form>
+            `,
+            buttons: {
+                send: {
+                    icon: '',
+                    label: game.i18n.localize('LANCER.Settings.Send'),
+                    callback: (html) => {
+                        const form = html[0];
+                        const message = form.querySelector('#quickMessageInput').value;
+                        const useGlobalSpeed = form.querySelector('#quick-use-global-speed').checked;
+                        const typingSpeed = useGlobalSpeed ? null : Number(form.querySelector('#quick-typing-speed-input').value);
+                        const fontSize = Number(form.querySelector('#quick-font-size-input').value);
+                        const messageWidth = Number(form.querySelector('#quick-message-width-input').value);
+                        const style = form.querySelector('#quick-style-select').value;
+                        resolve({ message, typingSpeed, fontSize, messageWidth, style });
+                    }
+                },
+                cancel: {
+                    icon: '',
+                    label: game.i18n.localize('LANCER.Settings.Cancel'),
+                    callback: () => resolve(null)
+                }
+            },
+            default: 'send',
+            render: (html) => {
+                const dialog = html[0];
+
+                // Обработчик чекбокса глобальной скорости
+                const useGlobalCheckbox = dialog.querySelector('#quick-use-global-speed');
+                const typingSpeedRow = dialog.querySelector('#quick-typing-speed-row');
+                const typingSpeedInput = dialog.querySelector('#quick-typing-speed-input');
+                const typingSpeedDisplay = dialog.querySelector('#quick-typing-speed-display');
+
+                useGlobalCheckbox.addEventListener('change', () => {
+                    const useGlobal = useGlobalCheckbox.checked;
+                    typingSpeedRow.style.opacity = useGlobal ? '0.5' : '1';
+                    typingSpeedRow.style.pointerEvents = useGlobal ? 'none' : 'auto';
+                });
+
+                typingSpeedInput.addEventListener('input', () => {
+                    typingSpeedDisplay.textContent = typingSpeedInput.value;
+                });
+
+                // Обработчик размера шрифта
+                const fontSizeInput = dialog.querySelector('#quick-font-size-input');
+                const fontSizeDisplay = dialog.querySelector('#quick-font-size-display');
+                fontSizeInput.addEventListener('input', () => {
+                    fontSizeDisplay.textContent = fontSizeInput.value + 'px';
+                });
+
+                // Обработчик ширины окна сообщения
+                const messageWidthInput = dialog.querySelector('#quick-message-width-input');
+                const messageWidthDisplay = dialog.querySelector('#quick-message-width-display');
+                messageWidthInput.addEventListener('input', () => {
+                    messageWidthDisplay.textContent = messageWidthInput.value + '%';
+                });
+            },
+            close: () => resolve(null)
+        }, { classes: ['dialog', 'lancer-communicator-dialog'] }).render(true);
+    });
+
+    if (result && result.message && result.message.trim()) {
+        game.modules.get(MODULE).api.sendCommunicatorMessage(
+            CONFIG.characterName,
+            CONFIG.portraitPath,
+            result.message,
+            CONFIG.soundPath,
+            CONFIG.voiceoverPath,
+            CONFIG.imagePath,
+            result.style,
+            result.fontSize,
+            CONFIG.fontFamily,
+            result.typingSpeed,
+            result.messageWidth,
+            null,
+            CONFIG.postImageToChat
+        );
+    }
+}
+
 export class LancerCommunicator {
     /** Кэшированные настройки модуля */
     static settings = {
@@ -15,6 +163,9 @@ export class LancerCommunicator {
 
     /** Текущий контейнер сообщения */
     static currentContainer = null;
+
+    /** Токен текущего сообщения — по нему цикл печати узнаёт, что его прервали */
+    static _currentToken = null;
 
     /** Список сохранённых сообщений для экспорта */
     static savedMessages = [];
@@ -44,13 +195,80 @@ export class LancerCommunicator {
         { value: 'undertale', i18nKey: 'LANCER.Settings.MSGStyleUn' }
     ];
 
+    /** Заглавная буква (латиница или кириллица) */
+    static _UPPER = /[A-ZА-Я]/;
+
+    /** Тег <br> в позиции lastIndex (липкий поиск) */
+    static _BR_AT = /<br\s*\/?>/iy;
+
+    /** Тег <br> непосредственно перед текущим символом */
+    static _BR_END = /<br\s*\/?>\s*$/i;
+
+    /** Цветовые пресеты стилей для предпросмотра в диалоге */
+    static _PREVIEW_PRESETS = {
+        green: { color: 'green', border: '1px solid #03FB8D', boxShadow: '0 0 5px rgba(3,251,141,0.5)', bg: 'rgba(0,255,0,0.1)' },
+        blue: { color: '#00A4FF', border: '1px solid #00A4FF', boxShadow: '0 0 5px rgba(0,164,255,0.5)', bg: 'rgba(0,0,255,0.1)' },
+        red: { color: '#FF0000', border: '1px solid #FF0000', boxShadow: '0 0 5px rgba(255,0,0,0.5)', bg: 'rgba(255,0,0,0.1)' },
+        yellow: { color: '#FFD700', border: '1px solid #FFD700', boxShadow: '0 0 5px rgba(255,215,0,0.5)', bg: 'rgba(255,255,0,0.1)' },
+        damaged: { color: 'darkred', border: '1px solid maroon', boxShadow: '0 0 5px rgba(255,0,0,0.5)', bg: 'rgba(128,0,0,0.1)' },
+        undertale: { color: 'white', border: '2px solid white', boxShadow: '0 0 10px rgba(255,255,255,0.5)', bg: 'rgba(0,0,0,0.95)' }
+    };
+
+    /** Цветовые пресеты стилей для карточки сообщения в чате */
+    static _CHAT_PRESETS = {
+        green: {
+            nameColor: '#03FB8D', textColor: 'green',
+            border: '1px solid #03FB8D',
+            shadow: '0 0 15px rgba(3,251,141,0.8)',
+            portraitBorder: '1px solid #03FB8D',
+            portraitShadow: '0 0 10px rgba(3,251,141,0.5)'
+        },
+        blue: {
+            nameColor: '#00A4FF', textColor: '#00A4FF',
+            border: '1px solid #00A4FF',
+            shadow: '0 0 15px rgba(0,164,255,0.8)',
+            portraitBorder: '1px solid #00A4FF',
+            portraitShadow: '0 0 10px rgba(0,164,255,0.5)'
+        },
+        yellow: {
+            nameColor: '#FFD700', textColor: '#FFD700',
+            border: '1px solid #FFD700',
+            shadow: '0 0 15px rgba(255,215,0,0.8)',
+            portraitBorder: '1px solid #FFD700',
+            portraitShadow: '0 0 10px rgba(255,215,0,0.5)'
+        },
+        red: {
+            nameColor: '#FF0000', textColor: '#FF0000',
+            border: '1px solid #FF0000',
+            shadow: '0 0 15px rgba(255,0,0,0.8)',
+            portraitBorder: '1px solid #FF0000',
+            portraitShadow: '0 0 10px rgba(255,0,0,0.5)'
+        },
+        damaged: {
+            nameColor: '#FF2222', textColor: '#FF4444',
+            border: '2px solid darkred',
+            shadow: '0 0 15px rgba(255,0,0,0.8)',
+            portraitBorder: '2px solid darkred',
+            portraitShadow: '0 0 5px rgba(255,0,0,0.3), 1px 1px 3px rgba(255,0,0,0.2)',
+            nameShadow: '1px 1px 2px rgba(255,0,0,0.5)',
+            textShadow: '2px 2px 4px rgba(255,0,0,0.5)'
+        },
+        undertale: {
+            nameColor: 'white', textColor: 'white',
+            border: '2px solid white',
+            shadow: '0 0 10px rgba(255,255,255,0.5)',
+            portraitBorder: '2px solid white',
+            portraitShadow: '0 0 10px rgba(255,255,0,0.5)'
+        }
+    };
+
     /**
      * Выводит отладочное сообщение в консоль, если включен режим дебага
      * @param {string} message - Сообщение для вывода
      * @param {...any} args - Дополнительные аргументы
      */
     static debug(message, ...args) {
-        const debugMode = game.settings?.get('lancer-communicator', 'debugMode') ?? false;
+        const debugMode = game.settings?.get(MODULE_ID, 'debugMode') ?? false;
         if (debugMode) {
             console.log(`Lancer Communicator | DEBUG | ${message}`, ...args);
         }
@@ -60,6 +278,12 @@ export class LancerCommunicator {
      * Прерывает текущее воспроизводимое сообщение
      */
     static _stopCurrentMessage() {
+        // Останавливаем цикл печати — иначе он продолжит звучать и портить ссылки нового сообщения
+        if (this._currentToken) {
+            this._currentToken.cancelled = true;
+            this._currentToken = null;
+        }
+
         // Останавливаем аудио
         if (this.currentAudio) {
             this.currentAudio.pause();
@@ -101,12 +325,12 @@ export class LancerCommunicator {
      * Загружает и кэширует настройки модуля
      */
     static _cacheSettings() {
-        this.settings.globalTypingSpeed = game.settings.get('lancer-communicator', 'globalTypingSpeed') ?? 130;
-        this.settings.voiceVolume = game.settings.get('lancer-communicator', 'voiceVolume') ?? 0.3;
-        this.settings.fontFamily = game.settings.get('lancer-communicator', 'fontFamily') || 'MOSCOW2024';
-        this.settings.enableTextShake = game.settings.get('lancer-communicator', 'enableTextShake') ?? true;
-        this.settings.globalMessageWidth = game.settings.get('lancer-communicator', 'globalMessageWidth') ?? 40;
-        this.settings.debugMode = game.settings.get('lancer-communicator', 'debugMode') ?? false;
+        this.settings.globalTypingSpeed = game.settings.get(MODULE_ID, 'globalTypingSpeed') ?? 130;
+        this.settings.voiceVolume = game.settings.get(MODULE_ID, 'voiceVolume') ?? 0.3;
+        this.settings.fontFamily = game.settings.get(MODULE_ID, 'fontFamily') || 'MOSCOW2024';
+        this.settings.enableTextShake = game.settings.get(MODULE_ID, 'enableTextShake') ?? true;
+        this.settings.globalMessageWidth = game.settings.get(MODULE_ID, 'globalMessageWidth') ?? 40;
+        this.settings.debugMode = game.settings.get(MODULE_ID, 'debugMode') ?? false;
         this.debug('Settings cached:', this.settings);
     }
 
@@ -134,14 +358,62 @@ export class LancerCommunicator {
     }
 
     /**
-     * Экранирует HTML-спецсимволы для безопасной вставки в innerHTML
+     * Экранирует HTML-спецсимволы для безопасной вставки в innerHTML и в атрибуты.
+     * Кавычки экранируются тоже: результат вставляется в value="", src="", alt=""
      * @param {string} str
      * @returns {string}
      */
     static _escapeHtml(str) {
-        const div = document.createElement('div');
-        div.appendChild(document.createTextNode(str));
-        return div.innerHTML;
+        return String(str ?? '').replace(/[&<>"']/g, ch => HTML_ESCAPES[ch]);
+    }
+
+    /**
+     * Вычищает символы, способные разорвать CSS-строку в атрибуте style
+     * @param {string} str
+     * @returns {string}
+     */
+    static _cssString(str) {
+        return String(str ?? '').replace(/["'\\<>]/g, '');
+    }
+
+    /**
+     * Возвращает длину тега <br> (<br>, <br/>, <BR > …) в позиции index либо 0
+     * @param {string} text - Исходный текст
+     * @param {number} index - Позиция
+     * @returns {number}
+     */
+    static _brLengthAt(text, index) {
+        this._BR_AT.lastIndex = index;
+        return this._BR_AT.test(text) ? this._BR_AT.lastIndex - index : 0;
+    }
+
+    /**
+     * Определяет, является ли символ в позиции index заглавной буквой, которую нужно «трясти»:
+     * не в начале предложения либо в составе слова КАПСОМ.
+     * Используется и эффектом печатной машинки, и карточкой в чате — логика общая.
+     * @param {string} text - Исходный текст
+     * @param {number} index - Позиция символа
+     * @returns {boolean}
+     */
+    static _shouldShakeAt(text, index) {
+        if (!this._UPPER.test(text[index])) return false;
+
+        const previousChars = text.substring(Math.max(0, index - 20), index);
+        const prevChar = index > 0 ? text[index - 1] : '';
+        const nextChar = index + 1 < text.length ? text[index + 1] : '';
+
+        const isPeriodBefore = /[\.\!\?]\s*$/.test(previousChars);
+        const isBrBefore = this._BR_END.test(previousChars);
+        const isNewlineBefore = previousChars.includes('\n');
+        const isStartOfSentence = index === 0
+            || isPeriodBefore
+            || isBrBefore
+            || (isNewlineBefore && !/\S/.test(previousChars.substring(previousChars.lastIndexOf('\n'))));
+
+        const isPartOfAllCaps = this._UPPER.test(nextChar)
+            || (nextChar === ' ' && this._UPPER.test(prevChar));
+
+        return !isStartOfSentence || isPartOfAllCaps;
     }
 
     /**
@@ -166,8 +438,8 @@ export class LancerCommunicator {
             fontSize: Number(this._getFormValue(form, '#font-size-input')) || 14,
             typingSpeed: useGlobalSpeed ? null : typingSpeedValue,
             messageWidth: Number(this._getFormValue(form, '#message-width-input')) || 40,
-            postToChat: form.querySelector('#post-to-chat')?.checked ?? game.settings.get('lancer-communicator', 'postToChat'),
-            postImageToChat: form.querySelector('#post-image-to-chat')?.checked ?? game.settings.get('lancer-communicator', 'postImageToChat')
+            postToChat: form.querySelector('#post-to-chat')?.checked ?? game.settings.get(MODULE_ID, 'postToChat'),
+            postImageToChat: form.querySelector('#post-image-to-chat')?.checked ?? game.settings.get(MODULE_ID, 'postImageToChat')
         };
     }
 
@@ -202,28 +474,37 @@ export class LancerCommunicator {
     }
 
     /**
-     * Создаёт обработчик FilePicker для выбора файлов
+     * Открывает библиотеку файлов Foundry.
+     * Используется namespaced-класс: глобальный FilePicker объявлен устаревшим с V13
+     * @param {'image'|'audio'} type - Тип файла
+     * @param {string} current - Текущий путь
+     * @param {Function} callback - Обработчик выбранного пути
+     */
+    static _pickFile(type, current, callback) {
+        const Picker = foundry.applications.apps?.FilePicker;
+        const FilePickerClass = Picker?.implementation ?? Picker ?? FilePicker;
+        new FilePickerClass({ type, current, callback }).browse();
+    }
+
+    /**
+     * Настраивает обработчики FilePicker для поля пути и соседних кнопок select-* / clear-*
      * @param {HTMLInputElement} input - Поле ввода пути
      * @param {'image'|'audio'} type - Тип файла
      * @returns {void}
      */
     static _setupFilePicker(input, type) {
-        const selectBtn = input.parentElement.querySelector(`[id^="select-"]`);
-        const clearBtn = input.parentElement.querySelector(`[id^="clear-"]`);
+        const selectBtn = input.parentElement.querySelector('[id^="select-"]');
+        const clearBtn = input.parentElement.querySelector('[id^="clear-"]');
 
         if (selectBtn) {
             selectBtn.addEventListener('click', () => {
-                new FilePicker({
-                    type,
-                    current: input.value,
-                    callback: async (path) => {
-                        if (await this._validateFile(path)) {
-                            input.value = path;
-                        } else {
-                            ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.FileNotFound'));
-                        }
+                this._pickFile(type, input.value, async (path) => {
+                    if (await this._validateFile(path)) {
+                        input.value = path;
+                    } else {
+                        ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.FileNotFound'));
                     }
-                }).browse();
+                });
             });
         }
 
@@ -286,6 +567,7 @@ export class LancerCommunicator {
             };
 
             const cleanup = () => {
+                clearTimeout(timer);
                 audio.removeEventListener('loadedmetadata', onLoadedMetadata);
                 audio.removeEventListener('error', onError);
             };
@@ -294,7 +576,7 @@ export class LancerCommunicator {
             audio.addEventListener('error', onError, { once: true });
 
             // Устанавливаем таймаут
-            setTimeout(() => {
+            const timer = setTimeout(() => {
                 cleanup();
                 reject(new Error('Audio loading timeout'));
             }, 5000);
@@ -309,17 +591,18 @@ export class LancerCommunicator {
     static async openCommunicatorSettings() {
         this._cacheSettings();
 
-        const selectedToken = canvas.tokens.controlled[0];
-        const lastPortrait = game.settings.get('lancer-communicator', 'lastPortrait');
-        let lastCharacterName = game.settings.get('lancer-communicator', 'lastCharacterName');
-        const lastSound = game.settings.get('lancer-communicator', 'lastSound');
-        const lastVoiceover = game.settings.get('lancer-communicator', 'lastVoiceover');
-        const lastImage = game.settings.get('lancer-communicator', 'lastImage');
-        const lastStyle = game.settings.get('lancer-communicator', 'lastMessageStyle');
-        const fontSize = game.settings.get('lancer-communicator', 'messageFontSize');
-        const lastTypingSpeed = game.settings.get('lancer-communicator', 'lastTypingSpeed');
+        // Без активной сцены canvas.tokens недоступен (например, при открытии через /lcm)
+        const selectedToken = canvas.tokens?.controlled?.[0];
+        const lastPortrait = game.settings.get(MODULE_ID, 'lastPortrait');
+        let lastCharacterName = game.settings.get(MODULE_ID, 'lastCharacterName');
+        const lastSound = game.settings.get(MODULE_ID, 'lastSound');
+        const lastVoiceover = game.settings.get(MODULE_ID, 'lastVoiceover');
+        const lastImage = game.settings.get(MODULE_ID, 'lastImage');
+        const lastStyle = game.settings.get(MODULE_ID, 'lastMessageStyle');
+        const fontSize = game.settings.get(MODULE_ID, 'messageFontSize');
+        const lastTypingSpeed = game.settings.get(MODULE_ID, 'lastTypingSpeed');
         const globalTypingSpeed = this.settings.globalTypingSpeed;
-        const lastMessageWidth = game.settings.get('lancer-communicator', 'lastMessageWidth');
+        const lastMessageWidth = game.settings.get(MODULE_ID, 'lastMessageWidth');
         const globalMessageWidth = this.settings.globalMessageWidth;
 
         if (selectedToken) {
@@ -421,14 +704,14 @@ export class LancerCommunicator {
                     </div>
                     <div class="lcm-form-group lcm-post-to-chat-row">
                         <label class="lcm-toggle-label">
-                            <input type="checkbox" id="post-to-chat" ${game.settings.get('lancer-communicator', 'postToChat') ? 'checked' : ''}>
+                            <input type="checkbox" id="post-to-chat" ${game.settings.get(MODULE_ID, 'postToChat') ? 'checked' : ''}>
                             <span>${game.i18n.localize('LANCER.Settings.PostToChat')}</span>
                         </label>
                         <small class="lcm-hint">${game.i18n.localize('LANCER.Settings.PostToChatHint')}</small>
                     </div>
                     <div class="lcm-form-group lcm-post-to-chat-row">
                         <label class="lcm-toggle-label">
-                            <input type="checkbox" id="post-image-to-chat" ${game.settings.get('lancer-communicator', 'postImageToChat') ? 'checked' : ''}>
+                            <input type="checkbox" id="post-image-to-chat" ${game.settings.get(MODULE_ID, 'postImageToChat') ? 'checked' : ''}>
                             <span>${game.i18n.localize('LANCER.Settings.PostImageToChat')}</span>
                         </label>
                         <small class="lcm-hint">${game.i18n.localize('LANCER.Settings.PostImageToChatHint')}</small>
@@ -449,7 +732,7 @@ export class LancerCommunicator {
                             data.characterName, data.portraitPath, data.message,
                             data.soundPath, data.voiceoverPath, data.imagePath, data.style,
                             data.fontSize, data.fontFamily, data.typingSpeed,
-                            null, data.postToChat, data.postImageToChat
+                            data.messageWidth, data.postToChat, data.postImageToChat
                         );
                     }
                 },
@@ -468,7 +751,7 @@ export class LancerCommunicator {
                         await this.createCommunicatorMacro(
                             data.characterName, data.portraitPath, data.message,
                             data.soundPath, data.voiceoverPath, data.imagePath, data.style,
-                            data.fontSize, data.fontFamily, data.typingSpeed, null, data.postImageToChat
+                            data.fontSize, data.fontFamily, data.typingSpeed, data.messageWidth, data.postImageToChat
                         );
                     }
                 },
@@ -486,7 +769,7 @@ export class LancerCommunicator {
 
                         await this.createQuickCommunicatorMacro(
                             data.characterName, data.portraitPath, data.soundPath,
-                            data.voiceoverPath, data.imagePath, data.style, data.fontSize, data.fontFamily, data.typingSpeed, null, data.postImageToChat
+                            data.voiceoverPath, data.imagePath, data.style, data.fontSize, data.fontFamily, data.typingSpeed, data.messageWidth, data.postImageToChat
                         );
                     }
                 },
@@ -508,23 +791,8 @@ export class LancerCommunicator {
     static _renderDialogHandlers(html) {
         const dialog = html[0];
 
-        // FilePicker для портрета
-        const portraitInput = dialog.querySelector('#portrait-path');
-        dialog.querySelector('#select-portrait').addEventListener('click', () => {
-            new FilePicker({
-                type: 'image',
-                current: portraitInput.value,
-                callback: async (path) => {
-                    if (await this._validateFile(path)) {
-                        portraitInput.value = path;
-                    } else {
-                        ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.FileNotFound'));
-                    }
-                }
-            }).browse();
-        });
-
-        // FilePicker для звука и озвучки и картинки
+        // FilePicker для портрета, звука, озвучки и картинки
+        this._setupFilePicker(dialog.querySelector('#portrait-path'), 'image');
         this._setupFilePicker(dialog.querySelector('#sound-path'), 'audio');
         this._setupFilePicker(dialog.querySelector('#voiceover-path'), 'audio');
         this._setupFilePicker(dialog.querySelector('#image-path'), 'image');
@@ -535,15 +803,11 @@ export class LancerCommunicator {
         const typingSpeedInput = dialog.querySelector('#typing-speed-input');
         const typingSpeedDisplay = dialog.querySelector('#typing-speed-display');
 
-        useGlobalCheckbox.addEventListener('change', () => {
-            if (useGlobalCheckbox.checked) {
-                typingSpeedRow.style.opacity = '0.5';
-                typingSpeedRow.style.pointerEvents = 'none';
-            } else {
-                typingSpeedRow.style.opacity = '1';
-                typingSpeedRow.style.pointerEvents = 'auto';
-            }
-        });
+        const setUseGlobalSpeed = (useGlobal) => {
+            typingSpeedRow.style.opacity = useGlobal ? '0.5' : '1';
+            typingSpeedRow.style.pointerEvents = useGlobal ? 'none' : 'auto';
+        };
+        useGlobalCheckbox.addEventListener('change', () => setUseGlobalSpeed(useGlobalCheckbox.checked));
 
         // Обновление отображения скорости печати
         typingSpeedInput.addEventListener('input', () => {
@@ -554,6 +818,7 @@ export class LancerCommunicator {
         const autoSpeedBtn = dialog.querySelector('#auto-speed-btn');
         const voiceoverInput = dialog.querySelector('#voiceover-path');
         const messageInput = dialog.querySelector('#message-input');
+        const autoSpeedLabel = game.i18n.localize('LANCER.Settings.autoSpeed');
 
         autoSpeedBtn.addEventListener('click', async () => {
             const voiceoverPath = voiceoverInput.value;
@@ -578,20 +843,15 @@ export class LancerCommunicator {
                 // Проверка минимальной длительности озвучки (3 секунды)
                 if (duration < 3) {
                     ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.VoiceoverTooShort'));
-                    autoSpeedBtn.disabled = false;
-                    autoSpeedBtn.textContent = game.i18n.localize('LANCER.Settings.autoSpeed');
                     return;
                 }
 
                 const textLength = messageText.trim().length;
                 const calculatedSpeed = this._calculateTypingSpeedFromAudio(duration, textLength);
 
-                // Снимаем галочку "Использовать глобальную скорость"
+                // Снимаем галочку "Использовать глобальную скорость" и устанавливаем вычисленную
                 useGlobalCheckbox.checked = false;
-                typingSpeedRow.style.opacity = '1';
-                typingSpeedRow.style.pointerEvents = 'auto';
-
-                // Устанавливаем вычисленную скорость
+                setUseGlobalSpeed(false);
                 typingSpeedInput.value = calculatedSpeed;
                 typingSpeedDisplay.textContent = calculatedSpeed;
 
@@ -601,41 +861,15 @@ export class LancerCommunicator {
                 ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.AutoSpeedFailed'));
             } finally {
                 autoSpeedBtn.disabled = false;
-                autoSpeedBtn.textContent = game.i18n.localize('LANCER.Settings.autoSpeed');
+                autoSpeedBtn.textContent = autoSpeedLabel;
             }
-        });
-
-        // Обработчик изменения шрифта
-        const fontFamilySelect = dialog.querySelector('#font-family');
-        fontFamilySelect.addEventListener('change', () => {
-            document.documentElement.style.setProperty('--message-font', fontFamilySelect.value);
-            updatePreview();
-        });
-
-        // Обновление отображения размера шрифта
-        const fontSizeInput = dialog.querySelector('#font-size-input');
-        const fontSizeDisplay = dialog.querySelector('#font-size-display');
-        fontSizeInput.addEventListener('input', () => {
-            const size = Number(fontSizeInput.value);
-            fontSizeDisplay.textContent = `${size}px`;
-            document.documentElement.style.setProperty('--message-font-size', `${size}px`);
-        });
-
-        // Обновление отображения ширины окна сообщения
-        const messageWidthInput = dialog.querySelector('#message-width-input');
-        const messageWidthDisplay = dialog.querySelector('#message-width-display');
-        messageWidthInput.addEventListener('input', () => {
-            const width = Number(messageWidthInput.value);
-            messageWidthDisplay.textContent = `${width}%`;
-            document.documentElement.style.setProperty('--message-width', `${width}%`);
-            document.documentElement.style.setProperty('--message-left', `${(100 - width) / 2}%`);
         });
 
         // Предпросмотр стилей
         const styleSelect = dialog.querySelector('#message-style');
         const preview = dialog.querySelector('#style-preview');
 
-        function updatePreview() {
+        const updatePreview = () => {
             const selectedStyle = styleSelect.value;
             preview.innerHTML = '';
 
@@ -649,16 +883,7 @@ export class LancerCommunicator {
                 </div>
             `;
 
-            const stylePresets = {
-                green: { color: 'green', border: '1px solid #03FB8D', boxShadow: '0 0 5px rgba(3,251,141,0.5)', bg: 'rgba(0,255,0,0.1)' },
-                blue: { color: '#00A4FF', border: '1px solid #00A4FF', boxShadow: '0 0 5px rgba(0,164,255,0.5)', bg: 'rgba(0,0,255,0.1)' },
-                red: { color: '#FF0000', border: '1px solid #FF0000', boxShadow: '0 0 5px rgba(255,0,0,0.5)', bg: 'rgba(255,0,0,0.1)' },
-                yellow: { color: '#FFD700', border: '1px solid #FFD700', boxShadow: '0 0 5px rgba(255,215,0,0.5)', bg: 'rgba(255,255,0,0.1)' },
-                damaged: { color: 'darkred', border: '1px solid maroon', boxShadow: '0 0 5px rgba(255,0,0,0.5)', bg: 'rgba(128,0,0,0.1)' },
-                undertale: { color: 'white', border: '2px solid white', boxShadow: '0 0 10px rgba(255,255,255,0.5)', bg: 'rgba(0,0,0,0.95)' }
-            };
-
-            const preset = stylePresets[selectedStyle] || stylePresets.green;
+            const preset = this._PREVIEW_PRESETS[selectedStyle] || this._PREVIEW_PRESETS.green;
             previewContent.style.color = preset.color;
             previewContent.style.border = preset.border;
             previewContent.style.boxShadow = preset.boxShadow;
@@ -669,10 +894,37 @@ export class LancerCommunicator {
             }
 
             preview.appendChild(previewContent);
-        }
+        };
 
         styleSelect.addEventListener('change', updatePreview);
         updatePreview();
+
+        // CSS-переменные предпросмотра меняются на самом диалоге, а не на :root,
+        // чтобы отменённые изменения не оставались в остальном интерфейсе
+        const fontFamilySelect = dialog.querySelector('#font-family');
+        fontFamilySelect.addEventListener('change', () => {
+            dialog.style.setProperty('--message-font', fontFamilySelect.value);
+            updatePreview();
+        });
+
+        // Обновление отображения размера шрифта
+        const fontSizeInput = dialog.querySelector('#font-size-input');
+        const fontSizeDisplay = dialog.querySelector('#font-size-display');
+        fontSizeInput.addEventListener('input', () => {
+            const size = Number(fontSizeInput.value);
+            fontSizeDisplay.textContent = `${size}px`;
+            dialog.style.setProperty('--message-font-size', `${size}px`);
+        });
+
+        // Обновление отображения ширины окна сообщения
+        const messageWidthInput = dialog.querySelector('#message-width-input');
+        const messageWidthDisplay = dialog.querySelector('#message-width-display');
+        messageWidthInput.addEventListener('input', () => {
+            const width = Number(messageWidthInput.value);
+            messageWidthDisplay.textContent = `${width}%`;
+            dialog.style.setProperty('--message-width', `${width}%`);
+            dialog.style.setProperty('--message-left', `${(100 - width) / 2}%`);
+        });
     }
 
     /**
@@ -680,14 +932,14 @@ export class LancerCommunicator {
      * @param {Object} data - Данные формы
      */
     static _saveDialogSettings(data) {
-        game.settings.set('lancer-communicator', 'lastCharacterName', data.characterName);
-        game.settings.set('lancer-communicator', 'lastPortrait', data.portraitPath);
-        game.settings.set('lancer-communicator', 'lastSound', data.soundPath);
-        game.settings.set('lancer-communicator', 'lastImage', data.imagePath);
-        game.settings.set('lancer-communicator', 'lastMessageStyle', data.style);
-        game.settings.set('lancer-communicator', 'fontFamily', data.fontFamily);
-        game.settings.set('lancer-communicator', 'lastTypingSpeed', data.typingSpeed);
-        game.settings.set('lancer-communicator', 'lastMessageWidth', data.messageWidth);
+        game.settings.set(MODULE_ID, 'lastCharacterName', data.characterName);
+        game.settings.set(MODULE_ID, 'lastPortrait', data.portraitPath);
+        game.settings.set(MODULE_ID, 'lastSound', data.soundPath);
+        game.settings.set(MODULE_ID, 'lastImage', data.imagePath);
+        game.settings.set(MODULE_ID, 'lastMessageStyle', data.style);
+        game.settings.set(MODULE_ID, 'fontFamily', data.fontFamily);
+        game.settings.set(MODULE_ID, 'lastTypingSpeed', data.typingSpeed);
+        game.settings.set(MODULE_ID, 'lastMessageWidth', data.messageWidth);
     }
 
     /**
@@ -700,21 +952,21 @@ export class LancerCommunicator {
 
         const fontSize = Number(formElement.querySelector('#font-size-input')?.value || 14);
         if (fontSize >= 10 && fontSize <= 32) {
-            game.settings.set('lancer-communicator', 'messageFontSize', fontSize)
+            game.settings.set(MODULE_ID, 'messageFontSize', fontSize)
                 .catch(err => console.error('Lancer Communicator | Error saving font size:', err));
         }
 
         const messageWidth = Number(formElement.querySelector('#message-width-input')?.value || 40);
         if (messageWidth >= 20 && messageWidth <= 90) {
-            game.settings.set('lancer-communicator', 'lastMessageWidth', messageWidth)
+            game.settings.set(MODULE_ID, 'lastMessageWidth', messageWidth)
                 .catch(err => console.error('Lancer Communicator | Error saving message width:', err));
         }
 
         const voiceoverPath = this._getFormValue(formElement, '#voiceover-path');
-        game.settings.set('lancer-communicator', 'lastVoiceover', voiceoverPath);
+        game.settings.set(MODULE_ID, 'lastVoiceover', voiceoverPath);
 
         const postImageToChat = formElement.querySelector('#post-image-to-chat')?.checked;
-        if (postImageToChat !== undefined) game.settings.set('lancer-communicator', 'postImageToChat', postImageToChat);
+        if (postImageToChat !== undefined) game.settings.set(MODULE_ID, 'postImageToChat', postImageToChat);
     }
 
     // ─── MESSAGING ─────────────────────────────────────────────────
@@ -726,10 +978,14 @@ export class LancerCommunicator {
      * @param {string} message - Текст сообщения
      * @param {string} soundPath - Путь к звуковому файлу (опционально)
      * @param {string} voiceoverPath - Путь к файлу озвучки (опционально)
+     * @param {string} imagePath - Путь к прикреплённому изображению (опционально)
      * @param {string} style - Стиль сообщения
      * @param {number} fontSize - Размер шрифта в пикселях
      * @param {string|null} fontFamily - Семейство шрифта
      * @param {number|null} typingSpeed - Скорость печати (null = глобальная)
+     * @param {number|null} messageWidth - Ширина окна в процентах (null = глобальная)
+     * @param {boolean|null} postToChat - Дублировать в чат (null = настройка модуля)
+     * @param {boolean|null} postImageToChat - Показывать изображение в чате (null = настройка модуля)
      */
     static sendCommunicatorMessage(characterName, portraitPath, message, soundPath = '', voiceoverPath = '', imagePath = '', style = 'green', fontSize = 14, fontFamily = null, typingSpeed = null, messageWidth = null, postToChat = null, postImageToChat = null) {
         const effectiveFont = fontFamily || this.settings.fontFamily;
@@ -770,56 +1026,29 @@ export class LancerCommunicator {
     }
 
     /**
-     * Обрабатывает текст, оборачивая заглавные буквы в span с анимацией тряски
-     * Логика идентична эффекту печатной машинки в showCommunicatorMessage
+     * Обрабатывает текст, оборачивая заглавные буквы в span с анимацией тряски.
+     * Разметка <br> сохраняется, остальной текст экранируется.
      * @param {string} text - Исходный текст
      * @returns {string} HTML с классами lcm-shake-text
      */
     static _applyTextShake(text) {
-        const enableTextShake = game.settings.get('lancer-communicator', 'enableTextShake') ?? true;
-        if (!enableTextShake) {
-            return text.split(/<br\s*\/?>/i).map(seg => this._escapeHtml(seg)).join('<br>');
-        }
-
-        const upperCasePattern = /[A-ZА-Я]/;
+        const enableTextShake = game.settings.get(MODULE_ID, 'enableTextShake') ?? true;
         let result = '';
 
-        for (let i = 0; i < text.length; i++) {
-            const remaining = text.substring(i);
-            const brMatch = remaining.match(/^<br\s*\/?>/i);
-            if (brMatch) {
+        for (let i = 0; i < text.length;) {
+            const brLength = this._brLengthAt(text, i);
+            if (brLength) {
                 result += '<br>';
-                i += brMatch[0].length - 1; // -1 as the loop increments i
+                i += brLength;
                 continue;
             }
 
-            const char = text[i];
-
-            if (upperCasePattern.test(char)) {
-                const isFirstChar = (i === 0);
-                const previousChars = text.substring(Math.max(0, i - 20), i);
-                const prevChar = i > 0 ? text[i - 1] : '';
-                const nextChar = i + 1 < text.length ? text[i + 1] : '';
-
-                const isPeriodBefore = /[\.\!\?]\s*$/.test(previousChars);
-                const isBrBefore = /<br\s*\/?>\s*$/i.test(previousChars);
-                const isNewlineBefore = previousChars.includes('\n');
-                const isStartOfSentence = isFirstChar
-                    || isPeriodBefore
-                    || isBrBefore
-                    || (isNewlineBefore && !/\S/.test(previousChars.substring(previousChars.lastIndexOf('\n'))));
-
-                const isPartOfAllCaps = upperCasePattern.test(nextChar)
-                    || (nextChar === ' ' && upperCasePattern.test(prevChar));
-
-                if (!isStartOfSentence || isPartOfAllCaps) {
-                    result += `<span class="lcm-shake-text">${this._escapeHtml(char)}</span>`;
-                } else {
-                    result += this._escapeHtml(char);
-                }
-            } else {
-                result += this._escapeHtml(char);
-            }
+            const char = String.fromCodePoint(text.codePointAt(i));
+            const charIndex = i;
+            i += char.length;
+            result += (enableTextShake && this._shouldShakeAt(text, charIndex))
+                ? `<span class="lcm-shake-text">${this._escapeHtml(char)}</span>`
+                : this._escapeHtml(char);
         }
 
         return result;
@@ -828,68 +1057,22 @@ export class LancerCommunicator {
     /**
      * Отправляет копию сообщения коммуникатора в чат Foundry
      * @param {Object} data - Данные сообщения
+     * @param {boolean|null} postToChatOverride - Принудительное включение/отключение (null = настройка)
      */
     static async _postToChat(data, postToChatOverride = null) {
-        const enabled = postToChatOverride !== null ? postToChatOverride : game.settings.get('lancer-communicator', 'postToChat');
+        const enabled = postToChatOverride !== null ? postToChatOverride : game.settings.get(MODULE_ID, 'postToChat');
         if (!enabled) return;
 
         const { characterName, portraitPath, message, style, fontFamily, imagePath, postImageToChat } = data;
 
-        const stylePresets = {
-            green: {
-                nameColor: '#03FB8D', textColor: 'green',
-                border: '1px solid #03FB8D',
-                shadow: '0 0 15px rgba(3,251,141,0.8)',
-                portraitBorder: '1px solid #03FB8D',
-                portraitShadow: '0 0 10px rgba(3,251,141,0.5)'
-            },
-            blue: {
-                nameColor: '#00A4FF', textColor: '#00A4FF',
-                border: '1px solid #00A4FF',
-                shadow: '0 0 15px rgba(0,164,255,0.8)',
-                portraitBorder: '1px solid #00A4FF',
-                portraitShadow: '0 0 10px rgba(0,164,255,0.5)'
-            },
-            yellow: {
-                nameColor: '#FFD700', textColor: '#FFD700',
-                border: '1px solid #FFD700',
-                shadow: '0 0 15px rgba(255,215,0,0.8)',
-                portraitBorder: '1px solid #FFD700',
-                portraitShadow: '0 0 10px rgba(255,215,0,0.5)'
-            },
-            red: {
-                nameColor: '#FF0000', textColor: '#FF0000',
-                border: '1px solid #FF0000',
-                shadow: '0 0 15px rgba(255,0,0,0.8)',
-                portraitBorder: '1px solid #FF0000',
-                portraitShadow: '0 0 10px rgba(255,0,0,0.5)'
-            },
-            damaged: {
-                nameColor: '#FF2222', textColor: '#FF4444',
-                border: '2px solid darkred',
-                shadow: '0 0 15px rgba(255,0,0,0.8)',
-                portraitBorder: '2px solid darkred',
-                portraitShadow: '0 0 5px rgba(255,0,0,0.3), 1px 1px 3px rgba(255,0,0,0.2)',
-                nameShadow: '1px 1px 2px rgba(255,0,0,0.5)',
-                textShadow: '2px 2px 4px rgba(255,0,0,0.5)'
-            },
-            undertale: {
-                nameColor: 'white', textColor: 'white',
-                border: '2px solid white',
-                shadow: '0 0 10px rgba(255,255,255,0.5)',
-                portraitBorder: '2px solid white',
-                portraitShadow: '0 0 10px rgba(255,255,0,0.5)'
-            }
-        };
-
-        const p = stylePresets[style] || stylePresets.green;
-        const font = fontFamily || this.settings.fontFamily;
+        const p = this._CHAT_PRESETS[style] || this._CHAT_PRESETS.green;
+        const font = this._cssString(fontFamily || this.settings.fontFamily);
         const isDamaged = style === 'damaged';
         const nameShadow = p.nameShadow ? `text-shadow:${p.nameShadow};` : '';
         const textShadow = p.textShadow ? `text-shadow:${p.textShadow};` : '';
 
-        const imageHtml = (imagePath && (postImageToChat ?? game.settings.get('lancer-communicator', 'postImageToChat')))
-            ? `<div style="margin-top:8px;text-align:center;"><img src="${this._escapeHtml(imagePath)}" onclick="new ImagePopout(this.getAttribute('src')).render(true);" style="max-width:400px; max-height:400px; width:100%; object-fit:contain; border-radius:5px; border:${p.border}; box-shadow:${p.shadow}; cursor:pointer; ${isDamaged ? 'filter:contrast(120%) brightness(110%);' : ''}" alt="Attached Image"></div>`
+        const imageHtml = (imagePath && (postImageToChat ?? game.settings.get(MODULE_ID, 'postImageToChat')))
+            ? `<div style="margin-top:8px;text-align:center;"><img ${POPOUT_ATTR} src="${this._escapeHtml(imagePath)}" style="max-width:400px; max-height:400px; width:100%; object-fit:contain; border-radius:5px; border:${p.border}; box-shadow:${p.shadow}; cursor:pointer; ${isDamaged ? 'filter:contrast(120%) brightness(110%);' : ''}" alt="Attached Image"></div>`
             : '';
 
         const content = `<div class="lcm-chat-card${isDamaged ? ' style-damaged' : ''}" style="border:${p.border};box-shadow:${p.shadow};background-color:rgba(0,0,0,0.8);border-radius:5px;padding:8px;display:flex;flex-direction:column;gap:10px;">
@@ -920,12 +1103,17 @@ export class LancerCommunicator {
      * @returns {Promise<void>}
      */
     static async showCommunicatorMessage(data) {
-        const { characterName, portraitPath, message = '', soundPath, voiceoverPath, imagePath, style, fontSize, fontFamily, typingSpeed, messageWidth } = data;
+        const { characterName, portraitPath, message, soundPath, voiceoverPath, imagePath, style, fontSize, fontFamily, typingSpeed, messageWidth } = data;
+        const text = String(message ?? '');
 
-        this.debug('Showing message:', { characterName, message: message?.substring(0, 50) + '...', typingSpeed });
+        this.debug('Showing message:', { characterName, message: text.substring(0, 50) + '...', typingSpeed });
 
         // Прерываем текущее сообщение, если оно есть
         this._stopCurrentMessage();
+
+        // Токен текущего сообщения: по нему цикл печати узнаёт, что его прервали
+        const token = { cancelled: false };
+        this._currentToken = token;
 
         // Кэшируем настройки, используемые в цикле
         this._cacheSettings();
@@ -945,7 +1133,7 @@ export class LancerCommunicator {
                 </div>
                 <div style="flex-grow:1; display:flex; flex-direction:column; min-width:0;">
                     <div class="lcm-message-text"></div>
-                    ${imagePath ? `<img class="lcm-message-image" src="${this._escapeHtml(imagePath)}" onclick="new ImagePopout(this.getAttribute('src')).render(true);" style="display:none; max-width:400px; max-height:400px; object-fit:contain; align-self:flex-start; border-radius:5px; margin-top:10px; cursor:pointer;" alt="Attached Image">` : ''}
+                    ${imagePath ? `<img class="lcm-message-image" ${POPOUT_ATTR} src="${this._escapeHtml(imagePath)}" style="display:none; max-width:400px; max-height:400px; object-fit:contain; align-self:flex-start; border-radius:5px; margin-top:10px; cursor:pointer;" alt="Attached Image">` : ''}
                 </div>
             </div>
         `;
@@ -976,6 +1164,8 @@ export class LancerCommunicator {
                 voiceoverAudio.volume = clampedVolume;
 
                 await this._waitForAudio(voiceoverAudio, 5000);
+                // За время загрузки могло прийти новое сообщение — тогда это уже неактуально
+                if (token.cancelled) return;
                 voiceoverAudio.play();
                 this.currentAudio = voiceoverAudio; // Сохраняем ссылку на активное аудио
             } catch (error) {
@@ -988,62 +1178,49 @@ export class LancerCommunicator {
             try {
                 soundInstance = new Audio(soundPath);
                 await this._waitForAudio(soundInstance, 2000);
+                if (token.cancelled) return;
             } catch (error) {
                 console.error('Lancer Communicator | Sound preload error:', error);
                 soundInstance = null;
             }
         }
 
-        // Эффект печатной машинки
         const punctuationPattern = /[\.,!?;:]/;
         const silentCharPattern = /[\s\.,!?;:-]/;
-        const upperCasePattern = /[A-ZА-Я]/;
 
         return new Promise((resolve) => {
             let i = 0;
 
             const typeWriter = async () => {
-                if (i < message.length) {
-                    const remaining = message.substring(i);
-                    const brMatch = remaining.match(/^<br\s*\/?>/i);
-                    if (brMatch) {
+                // Сообщение прервано новым — прекращаем печать
+                if (token.cancelled) {
+                    resolve();
+                    return;
+                }
+
+                if (i < text.length) {
+                    // Перенос строки <br>
+                    const brLength = this._brLengthAt(text, i);
+                    if (brLength) {
                         messageTextEl.appendChild(document.createElement('br'));
-                        i += brMatch[0].length;
-                        const delay = Math.max(100 - effectiveTypingSpeed, 10);
-                        setTimeout(typeWriter, delay);
+                        i += brLength;
+                        setTimeout(typeWriter, Math.max(100 - effectiveTypingSpeed, 10));
                         return;
                     }
 
-                    const currentChar = message.charAt(i);
-                    const nextChar = (i + 1 < message.length) ? message.charAt(i + 1) : '';
-                    const prevChar = (i > 0) ? message.charAt(i - 1) : '';
-                    const previousChars = message.substring(Math.max(0, i - 20), i);
-                    i++;
+                    // Символ берём целиком (в т.ч. суррогатную пару — чтобы эмодзи не рвались)
+                    const currentChar = String.fromCodePoint(text.codePointAt(i));
+                    const charIndex = i;
+                    i += currentChar.length;
 
                     // Обработка заглавных букв — анимация тряски для капса
-                    if (upperCasePattern.test(currentChar)) {
-                        const isFirstChar = (i === 1);
-                        const isPeriodBefore = /[\.\!\?]\s*$/.test(previousChars);
-                        const isBrBefore = /<br\s*\/?>\s*$/i.test(previousChars);
-                        const isNewlineBefore = previousChars.includes('\n');
-                        const isStartOfSentence = isFirstChar
-                            || isPeriodBefore
-                            || isBrBefore
-                            || (isNewlineBefore && !/\S/.test(previousChars.substring(previousChars.lastIndexOf('\n'))));
-
-                        const isPartOfAllCaps = upperCasePattern.test(nextChar)
-                            || (nextChar === ' ' && upperCasePattern.test(prevChar));
-
-                        if (!isStartOfSentence || isPartOfAllCaps) {
-                            const span = document.createElement('span');
-                            span.textContent = currentChar;
-                            if (enableTextShake) {
-                                span.classList.add('lcm-shake-text');
-                            }
-                            messageTextEl.appendChild(span);
-                        } else {
-                            messageTextEl.appendChild(document.createTextNode(currentChar));
+                    if (this._shouldShakeAt(text, charIndex)) {
+                        const span = document.createElement('span');
+                        span.textContent = currentChar;
+                        if (enableTextShake) {
+                            span.classList.add('lcm-shake-text');
                         }
+                        messageTextEl.appendChild(span);
                     } else {
                         messageTextEl.appendChild(document.createTextNode(currentChar));
                     }
@@ -1058,12 +1235,16 @@ export class LancerCommunicator {
                         } catch (e) {
                             // Игнорируем ошибки автовоспроизведения
                         }
+                        // Пока запускался звук, сообщение могли прервать
+                        if (token.cancelled) {
+                            resolve();
+                            return;
+                        }
                     }
 
                     // Задержка: знаки препинания — дольше, остальные — по скорости
                     const baseDelay = punctuationPattern.test(currentChar) ? 350 : 200;
-                    const delay = Math.max(baseDelay - effectiveTypingSpeed, 10);
-                    setTimeout(typeWriter, delay);
+                    setTimeout(typeWriter, Math.max(baseDelay - effectiveTypingSpeed, 10));
                 } else {
                     // Сообщение завершено — затухаем только звук набора (не озвучку!)
                     if (soundInstance) {
@@ -1078,22 +1259,22 @@ export class LancerCommunicator {
 
                     // Ждём завершения озвучки + 3 секунды паузы перед закрытием рамки
                     const startCollapsing = () => {
-                        // Очищаем ссылки перед удалением
-                        this.currentAudio = null;
-                        this.currentContainer = null;
+                        // Сообщение успели прервать — его контейнер уже удалён, схлопывать нечего
+                        if (token.cancelled) return;
+                        // Очищаем ссылки только если они всё ещё указывают на это сообщение
+                        if (this.currentContainer === container) {
+                            this.currentAudio = null;
+                            this.currentContainer = null;
+                            this._currentToken = null;
+                        }
                         container.classList.add('collapsing');
                         setTimeout(() => container.remove(), 3000);
                         resolve();
                     };
 
-                    const startCollapsingWithPause = () => {
-                        // 3 секунды паузы после окончания озвучки
-                        setTimeout(startCollapsing, 3000);
-                    };
-
                     if (voiceoverAudio && !voiceoverAudio.paused) {
                         // Ждём завершения озвучки, потом пауза 3 сек, потом схлопывание
-                        voiceoverAudio.addEventListener('ended', startCollapsingWithPause, { once: true });
+                        voiceoverAudio.addEventListener('ended', () => setTimeout(startCollapsing, 3000), { once: true });
                     } else {
                         // Если озвучки нет — пауза 3 сек и схлопываем
                         setTimeout(startCollapsing, 3000);
@@ -1152,6 +1333,7 @@ export class LancerCommunicator {
                 audio.removeEventListener('error', onError);
                 clearTimeout(timer);
             };
+            // Таймаут не считается ошибкой: продолжаем, и браузер сам начнёт воспроизведение, когда сможет
             const timer = setTimeout(onReady, timeoutMs);
 
             audio.addEventListener('canplaythrough', onReady, { once: true });
@@ -1162,26 +1344,122 @@ export class LancerCommunicator {
     // ─── MACROS ────────────────────────────────────────────────────
 
     /**
-     * Создаёт макрос для отправки сообщения коммуникатора
+     * Запрашивает имя макроса и создаёт его. Позиционные аргументы — как у sendCommunicatorMessage
+     * @param {string} characterName - Имя персонажа
+     * @param {string} portraitPath - Путь к портрету
+     * @param {string} message - Текст сообщения
+     * @param {string} soundPath - Путь к звуку набора
+     * @param {string} voiceoverPath - Путь к озвучке
+     * @param {string} imagePath - Путь к прикреплённому изображению
+     * @param {string} style - Стиль сообщения
+     * @param {number} fontSize - Размер шрифта
+     * @param {string|null} fontFamily - Шрифт
+     * @param {number|null} typingSpeed - Скорость печати
+     * @param {number|null} messageWidth - Ширина окна
+     * @param {boolean|null} postImageToChat - Показывать изображение в чате
      */
     static async createCommunicatorMacro(characterName, portraitPath, message, soundPath, voiceoverPath, imagePath, style, fontSize, fontFamily = null, typingSpeed = null, messageWidth = null, postImageToChat = null) {
+        // JSON.stringify корректно экранирует переводы строк, кавычки и обратные слэши
+        const asStr = value => JSON.stringify(String(value ?? ''));
+        const asNum = (value, fallback = 'null') => {
+            const num = Number(value);
+            return (value === null || value === '' || !Number.isFinite(num)) ? fallback : num;
+        };
+
+        const commandText = `// Lancer Communicator Macro
+game.modules.get('${MODULE_ID}').api.sendCommunicatorMessage(
+    ${asStr(characterName)},
+    ${asStr(portraitPath)},
+    ${asStr(message)},
+    ${asStr(soundPath)},
+    ${asStr(voiceoverPath)},
+    ${asStr(imagePath)},
+    ${asStr(style)},
+    ${asNum(fontSize, 14)},
+    ${asStr(fontFamily || '')},
+    ${asNum(typingSpeed)},
+    ${asNum(messageWidth)},
+    null,
+    ${postImageToChat ?? null}
+);`;
+
+        await this._createMacroWithPrompt({
+            titleKey: 'LANCER.Settings.CreateMacroName',
+            defaultName: `${characterName} Message`,
+            portraitPath,
+            commandText,
+            notificationKey: 'LANCER.Settings.Notifications.MacroCreated',
+            errorLabel: 'Macro creation error'
+        });
+    }
+
+    /**
+     * Создаёт быстрый макрос коммуникатора с запросом сообщения при запуске
+     * @param {string} characterName - Имя персонажа
+     * @param {string} portraitPath - Путь к портрету
+     * @param {string} soundPath - Путь к звуку набора
+     * @param {string} voiceoverPath - Путь к озвучке
+     * @param {string} imagePath - Путь к прикреплённому изображению
+     * @param {string} style - Стиль сообщения
+     * @param {number} fontSize - Размер шрифта
+     * @param {string|null} fontFamily - Шрифт
+     * @param {number|null} typingSpeed - Скорость печати
+     * @param {number|null} messageWidth - Ширина окна
+     * @param {boolean|null} postImageToChat - Показывать изображение в чате
+     */
+    static async createQuickCommunicatorMacro(characterName, portraitPath, soundPath, voiceoverPath, imagePath, style, fontSize, fontFamily = null, typingSpeed = null, messageWidth = null, postImageToChat = null) {
+        // Тело макроса — настоящая функция (см. lancerQuickMacro), а не строка в строке:
+        // без многослойного экранирования его невозможно сломать кавычкой или переводом строки
+        const config = {
+            characterName,
+            portraitPath,
+            soundPath,
+            voiceoverPath,
+            imagePath,
+            style,
+            fontSize: Number(fontSize) || 14,
+            fontFamily: fontFamily || '',
+            typingSpeed: typingSpeed ?? null,
+            messageWidth: messageWidth ?? null,
+            postImageToChat: postImageToChat ?? null,
+            styles: this.STYLES
+        };
+        const commandText = `// Lancer Communicator Quick Macro\n(${lancerQuickMacro.toString().replace(/^ {1,4}/gm, '')})(${JSON.stringify(config)});`;
+
+        await this._createMacroWithPrompt({
+            titleKey: 'LANCER.Settings.CreateQuickMacroName',
+            defaultName: `${characterName} Quick`,
+            portraitPath,
+            commandText,
+            notificationKey: 'LANCER.Settings.Notifications.QuickMacroCreated',
+            errorLabel: 'Quick macro creation error'
+        });
+    }
+
+    /**
+     * Открывает окно ввода имени и создаёт script-макрос с кодом commandText.
+     * При пустом или занятом имени окно остаётся открытым, чтобы имя можно было исправить.
+     * @param {Object} options
+     * @param {string} options.titleKey          - Ключ локализации заголовка окна
+     * @param {string} options.defaultName       - Предлагаемое имя макроса
+     * @param {string} options.portraitPath      - Иконка макроса
+     * @param {string} options.commandText       - Код макроса
+     * @param {string} options.notificationKey   - Ключ локализации уведомления об успехе
+     * @param {string} options.errorLabel        - Подпись ошибки в консоли
+     */
+    static async _createMacroWithPrompt({ titleKey, defaultName, portraitPath, commandText, notificationKey, errorLabel }) {
         if (!game.user.can('MACRO_SCRIPT')) {
-            ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.CreateMacroTextPerm'));
+            ui.notifications.warn(game.i18n.localize('LANCER.Settings.CreateMacroTextPerm'));
             return;
         }
 
-        const escapedName = this._escapeHtml(characterName);
-        const typingSpeedArg = typingSpeed !== null ? typingSpeed : 'null';
-        const messageWidthArg = messageWidth !== null ? messageWidth : 'null';
-        const postImageToChatArg = postImageToChat !== null ? postImageToChat : 'null';
-
         new Dialog({
-            title: game.i18n.localize('LANCER.Settings.CreateMacroName'),
+            title: game.i18n.localize(titleKey),
             content: `
                 <form class="lancer-communicator-dialog">
                     <div class="lcm-form-group">
                         <label>${game.i18n.localize('LANCER.Settings.MacroNameLabel')}</label>
-                        <input type="text" id="macro-name-input" value="${escapedName} Message" style="width:100%">
+                        <input type="text" id="macro-name-input" value="${this._escapeHtml(defaultName)}" style="width:100%">
                     </div>
                 </form>
             `,
@@ -1192,31 +1470,13 @@ export class LancerCommunicator {
                     callback: (html) => {
                         const macroName = html[0].querySelector('#macro-name-input').value.trim();
                         if (!macroName) {
-                            ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.CreateMacroTextInt'));
-                            return;
+                            ui.notifications.warn(game.i18n.localize('LANCER.Settings.CreateMacroTextInt'));
+                            return false;
                         }
                         if (this._isMacroNameTaken(macroName)) {
                             ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.MacroAlreadyExists'));
-                            return;
+                            return false;
                         }
-
-                        const safeMessage = message.replace(/\\/g, '\\\\\\\\').replace(/"/g, '\\\\"');
-                        const commandText = `// Lancer Communicator Macro
-                        game.modules.get('lancer-communicator').api.sendCommunicatorMessage(
-                            "${characterName.replace(/"/g, '\\\\"')}",
-                            "${portraitPath.replace(/"/g, '\\\\"')}",
-                            "${safeMessage}",
-                            "${soundPath}",
-                            "${voiceoverPath}",
-                            "${imagePath}",
-                            "${style}",
-                            ${fontSize},
-                            "${fontFamily || ''}",
-                            ${typingSpeedArg},
-                            ${messageWidthArg},
-                            null,
-                            ${postImageToChatArg}
-                        );`;
 
                         Macro.create({
                             name: macroName,
@@ -1224,214 +1484,10 @@ export class LancerCommunicator {
                             command: commandText,
                             img: portraitPath
                         }).then(() => {
-                            ui.notifications.info(game.i18n.format('LANCER.Settings.Notifications.MacroCreated', { name: macroName }));
+                            ui.notifications.info(game.i18n.format(notificationKey, { name: macroName }));
                         }).catch(error => {
                             ui.notifications.error(game.i18n.format('LANCER.Settings.Notifications.MacroError', { error }));
-                            console.error('Lancer Communicator | Macro creation error:', error);
-                        });
-                    }
-                },
-                cancel: {
-                    icon: '',
-                    label: game.i18n.localize('LANCER.Settings.Cancel')
-                }
-            },
-            default: 'create'
-        }, { classes: ['dialog', 'lancer-communicator-dialog'] }).render(true);
-    }
-
-    /**
-     * Создаёт быстрый макрос коммуникатора с запросом сообщения при запуске
-     */
-    static async createQuickCommunicatorMacro(characterName, portraitPath, soundPath, voiceoverPath, imagePath, style, fontSize, fontFamily = null, typingSpeed = null, messageWidth = null, postImageToChat = null) {
-        if (!game.user.can('MACRO_SCRIPT')) {
-            ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.CreateMacroTextPerm'));
-            return;
-        }
-
-        const escapedName = this._escapeHtml(characterName);
-        const typingSpeedArg = typingSpeed !== null ? typingSpeed : 'null';
-        const messageWidthArg = messageWidth !== null ? messageWidth : 'null';
-        const postImageToChatArg = postImageToChat !== null ? postImageToChat : 'null';
-        const globalTypingSpeed = game.settings.get('lancer-communicator', 'globalTypingSpeed');
-
-        // Генерируем опции стилей для селекта
-        const styleOptions = this.STYLES.map(s =>
-            `<option value="${s.value}" ${style === s.value ? 'selected' : ''}>${game.i18n.localize(s.i18nKey) || s.value}</option>`
-        ).join('');
-
-        new Dialog({
-            title: game.i18n.localize('LANCER.Settings.CreateQuickMacroName'),
-            content: `
-                <form class="lancer-communicator-dialog">
-                    <div class="lcm-form-group">
-                        <label>${game.i18n.localize('LANCER.Settings.MacroNameLabel')}</label>
-                        <input type="text" id="quick-macro-name-input" value="${escapedName} Quick" style="width:100%">
-                    </div>
-                </form>
-            `,
-            buttons: {
-                create: {
-                    icon: '',
-                    label: game.i18n.localize('LANCER.Settings.Create'),
-                    callback: (html) => {
-                        const macroName = html[0].querySelector('#quick-macro-name-input').value.trim();
-                        if (!macroName) {
-                            ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.CreateMacroTextInt'));
-                            return;
-                        }
-                        if (this._isMacroNameTaken(macroName)) {
-                            ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.MacroAlreadyExists'));
-                            return;
-                        }
-
-                        // Экранируем строки для вставки в шаблон
-                        const escapedCharName = characterName.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/`/g, '\\`');
-                        const escapedPortraitPath = portraitPath.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/`/g, '\\`');
-                        const escapedSoundPath = soundPath.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/`/g, '\\`');
-                        const escapedVoiceoverPath = voiceoverPath.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/`/g, '\\`');
-                        const escapedImagePath = imagePath.replace(/\\/g, '\\\\').replace(/"/g, '\\"').replace(/`/g, '\\`');
-
-                        const commandText = `// Lancer Communicator Quick Macro
-(async () => {
-    const globalTypingSpeed = game.settings.get('lancer-communicator', 'globalTypingSpeed');
-    const defaultFontSize = game.settings.get('lancer-communicator', 'messageFontSize') || ${fontSize};
-    const defaultMessageWidth = game.settings.get('lancer-communicator', 'lastMessageWidth') || ${messageWidthArg !== 'null' ? messageWidthArg : 40};
-    
-    const styleOptions = \`${styleOptions}\`;
-    
-    let result = await new Promise((resolve) => {
-        new Dialog({
-            title: "${escapedCharName}",
-            content: \`
-                <form class="lancer-communicator-dialog">
-                    <div class="lcm-form-group">
-                        <label>\${game.i18n.localize('LANCER.Settings.MessageText')}</label>
-                        <textarea id="quickMessageInput" rows="4" style="width:100%"></textarea>
-                    </div>
-                    <div class="lcm-form-group">
-                        <label>\${game.i18n.localize('LANCER.Settings.typingSpeed')} <small style="color:#999;">(\\ \${game.i18n.localize('LANCER.Settings.globalTypingSpeed')}: \\ \${globalTypingSpeed})</small></label>
-                        <div class="lcm-input-group" style="align-items:center;">
-                            <input type="checkbox" id="quick-use-global-speed" checked style="width:auto;margin-right:5px;">
-                            <label for="quick-use-global-speed" style="font-weight:normal;font-size:12px;margin-right:10px;">\\ \${game.i18n.localize('LANCER.Settings.useGlobalSpeed')}</label>
-                        </div>
-                        <div class="lcm-input-group" id="quick-typing-speed-row" style="margin-top:5px;opacity:0.5;pointer-events:none;">
-                            <input type="range" id="quick-typing-speed-input" min="50" max="180" step="10" value="${typingSpeedArg !== 'null' ? typingSpeedArg : globalTypingSpeed}">
-                            <span id="quick-typing-speed-display">${typingSpeedArg !== 'null' ? typingSpeedArg : globalTypingSpeed}</span>
-                        </div>
-                    </div>
-                    <div class="lcm-form-group">
-                        <label>\\ \${game.i18n.localize('LANCER.Settings.FontSize')}</label>
-                        <div class="lcm-input-group">
-                            <input type="range" id="quick-font-size-input" min="10" max="32" step="1" value="\\ \${defaultFontSize}">
-                            <span id="quick-font-size-display">\\ \${defaultFontSize}px</span>
-                        </div>
-                    </div>
-                    <div class="lcm-form-group">
-                        <label>\\ \${game.i18n.localize('LANCER.Settings.MessageWidth')}</label>
-                        <div class="lcm-input-group">
-                            <input type="range" id="quick-message-width-input" min="20" max="90" step="5" value="\\ \${defaultMessageWidth}">
-                            <span id="quick-message-width-display">\\ \${defaultMessageWidth}%</span>
-                        </div>
-                    </div>
-                    <div class="lcm-form-group">
-                        <label>\\ \${game.i18n.localize('LANCER.Settings.MessageStyle')}</label>
-                        <select id="quick-style-select">\\ \${styleOptions}</select>
-                    </div>
-                </form>
-            \`,
-            buttons: {
-                send: {
-                    icon: '',
-                    label: game.i18n.localize('LANCER.Settings.Send'),
-                    callback: (html) => {
-                        const form = html[0];
-                        const message = form.querySelector('#quickMessageInput').value;
-                        const useGlobalSpeed = form.querySelector('#quick-use-global-speed').checked;
-                        const typingSpeed = useGlobalSpeed ? null : Number(form.querySelector('#quick-typing-speed-input').value);
-                        const fontSize = Number(form.querySelector('#quick-font-size-input').value);
-                        const messageWidth = Number(form.querySelector('#quick-message-width-input').value);
-                        const style = form.querySelector('#quick-style-select').value;
-                        resolve({ message, typingSpeed, fontSize, messageWidth, style });
-                    }
-                },
-                cancel: {
-                    icon: '',
-                    label: game.i18n.localize('LANCER.Settings.Cancel'),
-                    callback: () => resolve(null)
-                }
-            },
-            default: 'send',
-            render: (html) => {
-                const dialog = html[0];
-                
-                // Обработчик чекбокса глобальной скорости
-                const useGlobalCheckbox = dialog.querySelector('#quick-use-global-speed');
-                const typingSpeedRow = dialog.querySelector('#quick-typing-speed-row');
-                const typingSpeedInput = dialog.querySelector('#quick-typing-speed-input');
-                const typingSpeedDisplay = dialog.querySelector('#quick-typing-speed-display');
-                
-                useGlobalCheckbox.addEventListener('change', () => {
-                    if (useGlobalCheckbox.checked) {
-                        typingSpeedRow.style.opacity = '0.5';
-                        typingSpeedRow.style.pointerEvents = 'none';
-                    } else {
-                        typingSpeedRow.style.opacity = '1';
-                        typingSpeedRow.style.pointerEvents = 'auto';
-                    }
-                });
-                
-                typingSpeedInput.addEventListener('input', () => {
-                    typingSpeedDisplay.textContent = typingSpeedInput.value;
-                });
-                
-                // Обработчик размера шрифта
-                const fontSizeInput = dialog.querySelector('#quick-font-size-input');
-                const fontSizeDisplay = dialog.querySelector('#quick-font-size-display');
-                fontSizeInput.addEventListener('input', () => {
-                    fontSizeDisplay.textContent = fontSizeInput.value + 'px';
-                });
-                
-                // Обработчик ширины окна сообщения
-                const messageWidthInput = dialog.querySelector('#quick-message-width-input');
-                const messageWidthDisplay = dialog.querySelector('#quick-message-width-display');
-                messageWidthInput.addEventListener('input', () => {
-                    messageWidthDisplay.textContent = messageWidthInput.value + '%';
-                });
-            },
-            close: () => resolve(null)
-        }, { classes: ['dialog', 'lancer-communicator-dialog'] }).render(true);
-    });
-    
-    if (result && result.message && result.message.trim()) {
-        game.modules.get('lancer-communicator').api.sendCommunicatorMessage(
-            "${escapedCharName}",
-            "${escapedPortraitPath}",
-            result.message,
-            "${escapedSoundPath}",
-            "${escapedVoiceoverPath}",
-            "${escapedImagePath}",
-            result.style,
-            result.fontSize,
-            "${fontFamily || ''}",
-            result.typingSpeed,
-            result.messageWidth,
-            null,
-            ${postImageToChatArg}
-        );
-    }
-})();`;
-
-                        Macro.create({
-                            name: macroName,
-                            type: 'script',
-                            command: commandText,
-                            img: portraitPath
-                        }).then(() => {
-                            ui.notifications.info(game.i18n.format('LANCER.Settings.Notifications.QuickMacroCreated', { name: macroName }));
-                        }).catch(error => {
-                            ui.notifications.error(game.i18n.format('LANCER.Settings.Notifications.MacroError', { error }));
-                            console.error('Lancer Communicator | Quick macro creation error:', error);
+                            console.error(`Lancer Communicator | ${errorLabel}:`, error);
                         });
                     }
                 },
@@ -1461,19 +1517,33 @@ export class LancerCommunicator {
             return false;
         }
     }
+
+    /**
+     * Открывает изображение в отдельном окне.
+     * Используется namespaced-класс и объектная форма {src}: глобальный ImagePopout
+     * и конструктор от строки объявлены устаревшими с V13
+     * @param {string} src - Путь к изображению
+     */
+    static openImagePopout(src) {
+        if (!src) return;
+        const ImagePopoutClass = foundry.applications.apps.ImagePopout ?? ImagePopout;
+        new ImagePopoutClass({ src }).render(true);
+    }
+
     /**
      * Открывает диалог просмотра и экспорта сохранённых сообщений
      */
     static openSaveMessagesDialog() {
         const isGM = game.user.isGM;
-        const allowAccess = isGM || (game.settings.get('lancer-communicator', 'allowPlayersAccess') ?? true);
+        const allowExport = isGM || (game.settings.get(MODULE_ID, 'allowPlayersExport') ?? false);
+        // Право на экспорт даёт и право открыть журнал (см. подсказку настройки)
+        const allowAccess = allowExport || isGM || (game.settings.get(MODULE_ID, 'allowPlayersAccess') ?? true);
 
         if (!allowAccess) {
-            ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.NoAccessPermission') || "Você não tem permissão para acessar os registros.");
+            ui.notifications.warn(game.i18n.localize('LANCER.Settings.Warnings.NoAccessPermission'));
             return;
         }
 
-        const allowExport = isGM || (game.settings.get('lancer-communicator', 'allowPlayersExport') ?? false);
         const messages = this.savedMessages;
         const count = messages.length;
 
@@ -1488,14 +1558,14 @@ export class LancerCommunicator {
                 const style = m.style || 'green';
                 const name = this._escapeHtml(m.characterName || '?');
                 const text = this._escapeHtml(m.message || '');
-                const initial = (m.characterName || '?').charAt(0).toUpperCase();
+                const initial = this._escapeHtml((m.characterName || '?').charAt(0).toUpperCase());
                 const portrait = m.portraitPath
                     ? `<img src="${this._escapeHtml(m.portraitPath)}" alt="${name}" class="lcm-bubble-avatar" onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">`
                     : '';
                 const isSelf = m.senderId === game.user.id;
                 const selfClass = isSelf ? ' lcm-bubble-row--self' : '';
-                const imageContent = m.imagePath 
-                    ? `<div style="margin-top:${text ? '8px' : '0'};"><img src="${this._escapeHtml(m.imagePath)}" onclick="new ImagePopout(this.getAttribute('src')).render(true);" style="max-width:100%; max-height:300px; object-fit:contain; border-radius:4px; cursor:pointer;" alt="Attached Image"></div>` 
+                const imageContent = m.imagePath
+                    ? `<div style="margin-top:${text ? '8px' : '0'};"><img ${POPOUT_ATTR} src="${this._escapeHtml(m.imagePath)}" style="max-width:100%; max-height:300px; object-fit:contain; border-radius:4px; cursor:pointer;" alt="Attached Image"></div>`
                     : '';
                 return `
                 <div class="lcm-bubble-row${selfClass}">
@@ -1562,7 +1632,7 @@ export class LancerCommunicator {
             label: game.i18n.localize('LANCER.Settings.Cancel')
         };
 
-        const dlg = new Dialog({
+        new Dialog({
             title: game.i18n.localize('LANCER.Settings.ChatLog.Title'),
             content,
             buttons,
@@ -1579,7 +1649,6 @@ export class LancerCommunicator {
         }).render(true);
     }
 
-    /**
     /**
      * Скачивает сохранённые сообщения как файл
      * @param {'json'|'txt'} format - Формат файла
@@ -1619,9 +1688,10 @@ export class LancerCommunicator {
         const date = new Date().toISOString().slice(0, 10);
         const filename = `communicator-log-${date}.${ext}`;
 
-        // Utiliza o helper nativo do Foundry VTT se disponível (muito mais limpo)
-        if (typeof saveDataToFile === 'function') {
-            saveDataToFile(content, mime, filename);
+        // Глобальный saveDataToFile устарел с V13 — используем foundry.utils.saveDataToFile
+        const saveFile = foundry.utils.saveDataToFile ?? globalThis.saveDataToFile;
+        if (typeof saveFile === 'function') {
+            saveFile(content, mime, filename);
         } else {
             // Fallback clássico caso a função nativa falhe/não exista
             const blob = new Blob([content], { type: mime });

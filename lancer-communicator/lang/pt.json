@@ -56,7 +56,6 @@
         "globalMessageWidthHint": "Largura global padrão da caixa de mensagem em porcentagem (20% - 90%)",
         "MessageWidth": "Largura da Caixa de Mensagem",
         "MessageWidthHint": "Largura desta caixa de mensagem em porcentagem (20% - 90%)",
-        "FontSelect": "Seleção de fonte",
         "EnableTextShake": "Ativar Tremor de Texto",
         "EnableTextShakeHint": "Ativa/desativa a animação de tremor para texto em letras maiúsculas",
         "EnterPortraitURL": "Insira a URL ou caminho da imagem",
@@ -64,6 +63,13 @@
         "PortraitHint": "Você pode colar a URL direta de uma imagem (ex: do Imgur) ou selecionar um arquivo da sua biblioteca do Foundry.",
         "PostToChat": "Enviar para o Chat",
         "PostToChatHint": "Após enviar, a mensagem do comunicador é duplicada no registro de chat do Foundry para que jogadores que a perderam possam ler",
+        "PostImageToChat": "Enviar Imagem para o Chat",
+        "PostImageToChatHint": "Se ativado, a imagem anexada será exibida no registro de chat.",
+        "LastSelectImage": "Última imagem selecionada",
+        "LastVoiceover": "Última locução selecionada",
+        "LastMessageStyle": "Último estilo de mensagem selecionado",
+        "LastTypingSpeed": "Última velocidade de digitação",
+        "LastMessageWidth": "Última largura da caixa de mensagem",
         "AllowPlayersAccess": "Permitir Acesso dos Jogadores ao Comunicador",
         "AllowPlayersAccessHint": "Se ativado, os jogadores verão o botão do Comunicador nas ferramentas do token",
         "AllowPlayersExport": "Permitir que Jogadores Exportem o Registro de Chat",
@@ -96,7 +102,18 @@
             "VoiceoverTooShort": "O arquivo de voz deve ter pelo menos 3 segundos de duração!",
             "FileNotFound": "Arquivo selecionado não encontrado!",
             "MacroAlreadyExists": "Já existe uma macro com este nome!",
-            "NoExportPermission": "Você não tem permissão para exportar o registro de chat"
+            "NoExportPermission": "Você não tem permissão para exportar o registro de chat",
+            "NoAccessPermission": "Você não tem permissão para acessar os registros."
+        },
+        "ChatCommand": {
+            "HelpTitle": "Lancer Communicator - Comandos",
+            "HelpConfig": "<strong>/lcm</strong> ou <strong>/lcm config</strong>: abre as configurações do comunicador.",
+            "HelpLog": "<strong>/lcm log</strong> ou <strong>/lcm history</strong>: abre o histórico de mensagens.",
+            "HelpSend": "<strong>/lcm send [Personagem] | [Mensagem]</strong>: envia uma mensagem rapidamente. Use a barra vertical (|) para separar o nome do personagem do texto.",
+            "HelpHelp": "<strong>/lcm help</strong>: exibe esta ajuda.",
+            "Unknown": "Lancer Communicator: comando desconhecido \"{cmd}\". Digite \"/lcm help\" para ajuda.",
+            "SendUsage": "Lancer Communicator: por favor, especifique uma mensagem. Uso: /lcm send [Personagem] | [Mensagem]",
+            "EmptyMessage": "Lancer Communicator: mensagem vazia."
         }
     }
 }

@@ -1,6 +1,17 @@
 # Lancer-communication-module
 This module allows you to display messages on the screen, in the style of windows from various games, such as Undertale/Deltarune. The module is independent and works on any system.
 
+**Compatibility:** Foundry Virtual Tabletop **V13** and **V14**. Support for V12 has been dropped.
+
+## Chat commands
+
+| Command | Effect |
+| --- | --- |
+| `/lcm` or `/lcm config` | Opens the communicator settings |
+| `/lcm log` or `/lcm history` | Opens the message log |
+| `/lcm send [Character] \| [Message]` | Sends a message quickly with your last used settings |
+| `/lcm help` | Shows the command list |
+
 You can customize many parameters for the message:
 
 <img width="400" height="911" alt="Снимок экрана 2026-05-26 095507" src="https://github.com/user-attachments/assets/a4f9654a-d4e9-47f0-b025-30c2549ed23d" />

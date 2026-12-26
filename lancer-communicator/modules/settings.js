@@ -1,14 +1,17 @@
 /**
  * Модуль регистрации настроек Lancer Communicator
  */
+import { MODULE_ID } from './communicator.js';
+
 export function registerSettings() {
-    const MODULE = 'lancer-communicator';
+    const MODULE = MODULE_ID;
+    const t = game.i18n.localize;
 
     // ─── Настройки для пользователей ─────────────────────────────
 
     game.settings.register(MODULE, 'postToChat', {
-        name: game.i18n.localize('LANCER.Settings.PostToChat'),
-        hint: game.i18n.localize('LANCER.Settings.PostToChatHint'),
+        name: t('LANCER.Settings.PostToChat'),
+        hint: t('LANCER.Settings.PostToChatHint'),
         scope: 'world',
         config: true,
         type: Boolean,
@@ -16,8 +19,8 @@ export function registerSettings() {
     });
 
     game.settings.register(MODULE, 'postImageToChat', {
-        name: game.i18n.localize('LANCER.Settings.PostImageToChat'),
-        hint: game.i18n.localize('LANCER.Settings.PostImageToChatHint'),
+        name: t('LANCER.Settings.PostImageToChat'),
+        hint: t('LANCER.Settings.PostImageToChatHint'),
         scope: 'client',
         config: true,
         type: Boolean,
@@ -25,8 +28,8 @@ export function registerSettings() {
     });
 
     game.settings.register(MODULE, 'allowPlayersAccess', {
-        name: game.i18n.localize('LANCER.Settings.AllowPlayersAccess'),
-        hint: game.i18n.localize('LANCER.Settings.AllowPlayersAccessHint'),
+        name: t('LANCER.Settings.AllowPlayersAccess'),
+        hint: t('LANCER.Settings.AllowPlayersAccessHint'),
         scope: 'world',
         config: true,
         type: Boolean,
@@ -34,8 +37,8 @@ export function registerSettings() {
     });
 
     game.settings.register(MODULE, 'allowPlayersExport', {
-        name: game.i18n.localize('LANCER.Settings.AllowPlayersExport'),
-        hint: game.i18n.localize('LANCER.Settings.AllowPlayersExportHint'),
+        name: t('LANCER.Settings.AllowPlayersExport'),
+        hint: t('LANCER.Settings.AllowPlayersExportHint'),
         scope: 'world',
         config: true,
         type: Boolean,
@@ -43,8 +46,8 @@ export function registerSettings() {
     });
 
     game.settings.register(MODULE, 'globalTypingSpeed', {
-        name: game.i18n.localize('LANCER.Settings.globalTypingSpeed'),
-        hint: game.i18n.localize('LANCER.Settings.globalTypingSpeedHint'),
+        name: t('LANCER.Settings.globalTypingSpeed'),
+        hint: t('LANCER.Settings.globalTypingSpeedHint'),
         scope: 'world',
         config: true,
         type: Number,
@@ -53,8 +56,8 @@ export function registerSettings() {
     });
 
     game.settings.register(MODULE, 'voiceVolume', {
-        name: game.i18n.localize('LANCER.Settings.voiceVolume'),
-        hint: game.i18n.localize('LANCER.Settings.voiceVolumeHint'),
+        name: t('LANCER.Settings.voiceVolume'),
+        hint: t('LANCER.Settings.voiceVolumeHint'),
         scope: 'world',
         config: true,
         type: Number,
@@ -63,8 +66,8 @@ export function registerSettings() {
     });
 
     game.settings.register(MODULE, 'messageFontSize', {
-        name: game.i18n.localize('LANCER.Settings.FontSize'),
-        hint: game.i18n.localize('LANCER.Settings.FontSizeHint'),
+        name: t('LANCER.Settings.FontSize'),
+        hint: t('LANCER.Settings.FontSizeHint'),
         scope: 'world',
         config: true,
         type: Number,
@@ -76,8 +79,8 @@ export function registerSettings() {
     });
 
     game.settings.register(MODULE, 'globalMessageWidth', {
-        name: game.i18n.localize('LANCER.Settings.globalMessageWidth'),
-        hint: game.i18n.localize('LANCER.Settings.globalMessageWidthHint'),
+        name: t('LANCER.Settings.globalMessageWidth'),
+        hint: t('LANCER.Settings.globalMessageWidthHint'),
         scope: 'world',
         config: true,
         type: Number,
@@ -90,8 +93,8 @@ export function registerSettings() {
     });
 
     game.settings.register(MODULE, 'enableTextShake', {
-        name: game.i18n.localize('LANCER.Settings.EnableTextShake'),
-        hint: game.i18n.localize('LANCER.Settings.EnableTextShakeHint'),
+        name: t('LANCER.Settings.EnableTextShake'),
+        hint: t('LANCER.Settings.EnableTextShakeHint'),
         scope: 'world',
         config: true,
         type: Boolean,
@@ -99,112 +102,43 @@ export function registerSettings() {
     });
 
     game.settings.register(MODULE, 'debugMode', {
-        name: game.i18n.localize('LANCER.Settings.debugMode'),
-        hint: game.i18n.localize('LANCER.Settings.debugModeHint'),
+        name: t('LANCER.Settings.debugMode'),
+        hint: t('LANCER.Settings.debugModeHint'),
         scope: 'world',
         config: true,
         type: Boolean,
         default: false
     });
 
-    // ─── Настройки шрифтов ───────────────────────────────────────
+    // ─── Скрытые клиентские настройки ─────────────────────────────
 
     game.settings.register(MODULE, 'fontFamily', {
-        name: game.i18n.localize('LANCER.Settings.FontFamily'),
-        hint: game.i18n.localize('LANCER.Settings.FontFamilyHint'),
+        name: t('LANCER.Settings.FontFamily'),
+        hint: t('LANCER.Settings.FontFamilyHint'),
         scope: 'client',
         config: false,
         type: String,
         default: 'MOSCOW2024'
     });
 
-    game.settings.register(MODULE, 'communicatorFont', {
-        name: game.i18n.localize('LANCER.Settings.FontSelect'),
-        scope: 'world',
-        config: false,
-        type: String,
-        choices: {
-            'MOSCOW2024': 'MOSCOW2024',
-            'Orbitron': 'Orbitron',
-            'Share Tech Mono': 'Share Tech Mono',
-            'Chakra Petch': 'Chakra Petch',
-            'Space Mono': 'Space Mono',
-            'Handjet': 'Handjet',
-            'Undertale': 'Undertale',
-            'TeletactileRus': 'TeletactileRus',
-            'Kereru': 'Kereru',
-            'Serif': 'Serif',
-            'Sans-serif': 'Sans-serif'
-        },
-        default: 'MOSCOW2024',
-        onChange: (value) => {
-            document.documentElement.style.setProperty('--message-font', value);
-        }
-    });
-
-    // ─── Клиентские сохранённые значения ─────────────────────────
-
-    game.settings.register(MODULE, 'lastPortrait', {
-        name: game.i18n.localize('LANCER.Settings.currentPortrait'),
-        scope: 'client',
-        config: false,
-        type: String,
-        default: ''
-    });
-
-    game.settings.register(MODULE, 'lastSound', {
-        name: game.i18n.localize('LANCER.Settings.currentSound'),
-        scope: 'client',
-        config: false,
-        type: String,
-        default: ''
-    });
-
-    game.settings.register(MODULE, 'lastCharacterName', {
-        name: game.i18n.localize('LANCER.Settings.lastCharacterName'),
-        scope: 'client',
-        config: false,
-        type: String,
-        default: ''
-    });
-
-    game.settings.register(MODULE, 'lastMessageStyle', {
-        name: game.i18n.localize('LANCER.Settings.lastMessageStyle'),
-        scope: 'client',
-        config: false,
-        type: String,
-        default: 'green'
-    });
-
-    game.settings.register(MODULE, 'lastVoiceover', {
-        name: game.i18n.localize('LANCER.Settings.lastVoiceover'),
-        scope: 'client',
-        config: false,
-        type: String,
-        default: ''
-    });
-
-    game.settings.register(MODULE, 'lastTypingSpeed', {
-        name: 'Last Typing Speed',
-        scope: 'client',
-        config: false,
-        type: Number,
-        default: null
-    });
-
-    game.settings.register(MODULE, 'lastMessageWidth', {
-        name: 'Last Message Box Width',
-        scope: 'client',
-        config: false,
-        type: Number,
-        default: null
-    });
-
-    game.settings.register(MODULE, 'lastImage', {
-        name: game.i18n.localize('LANCER.Settings.ImageSelect'),
-        scope: 'client',
-        config: false,
-        type: String,
-        default: ''
-    });
+    // Последние использованные значения — подставляются в диалог при следующем открытии
+    const lastUsed = {
+        lastPortrait: { name: 'LANCER.Settings.LastSelectPortrait', type: String, default: '' },
+        lastSound: { name: 'LANCER.Settings.LastSelectSound', type: String, default: '' },
+        lastCharacterName: { name: 'LANCER.Settings.LastCharacterName', type: String, default: '' },
+        lastMessageStyle: { name: 'LANCER.Settings.LastMessageStyle', type: String, default: 'green' },
+        lastVoiceover: { name: 'LANCER.Settings.LastVoiceover', type: String, default: '' },
+        lastTypingSpeed: { name: 'LANCER.Settings.LastTypingSpeed', type: Number, default: null },
+        lastMessageWidth: { name: 'LANCER.Settings.LastMessageWidth', type: Number, default: null },
+        lastImage: { name: 'LANCER.Settings.LastSelectImage', type: String, default: '' }
+    };
+    for (const [key, { name, type, default: defaultValue }] of Object.entries(lastUsed)) {
+        game.settings.register(MODULE, key, {
+            name: t(name),
+            scope: 'client',
+            config: false,
+            type,
+            default: defaultValue
+        });
+    }
 }

@@ -20,6 +20,11 @@
         "SelectSound": "Выбрать звук",
         "DialingSound": "Звук набора текста",
         "LastSelectSound": "Последний выбранный звук",
+        "LastSelectImage": "Последнее выбранное изображение",
+        "LastVoiceover": "Последняя выбранная озвучка",
+        "LastMessageStyle": "Последний выбранный стиль сообщения",
+        "LastTypingSpeed": "Последняя скорость печати",
+        "LastMessageWidth": "Последняя ширина окна сообщения",
         "ClearSound": "Очистить звук",
         "ImageSelect": "Выбор изображения",
         "SelectImage": "Выбрать изображение",
@@ -56,7 +61,6 @@
         "globalMessageWidthHint": "Глобальная ширина всплывающего окна сообщения на экране в процентах (20% - 90%)",
         "MessageWidth": "Ширина окна сообщения",
         "MessageWidthHint": "Ширина этого всплывающего окна сообщения в процентах (20% - 90%)",
-        "FontSelect": "Выбор шрифта",
         "EnableTextShake": "Включить тряску текста",
         "EnableTextShakeHint": "Включает/выключает анимацию тряски для заглавных букв",
         "EnterPortraitURL": "Введите URL изображения или путь",
@@ -98,7 +102,18 @@
             "VoiceoverTooShort": "Длительность файла озвучки должна быть не менее 3 секунд!",
             "FileNotFound": "Выбранный файл не найден!",
             "MacroAlreadyExists": "Макрос с таким именем уже существует!",
-            "NoExportPermission": "У вас нет разрешения на экспорт журнала"
+            "NoExportPermission": "У вас нет разрешения на экспорт журнала",
+            "NoAccessPermission": "У вас нет разрешения на доступ к журналу сообщений"
+        },
+        "ChatCommand": {
+            "HelpTitle": "Lancer Communicator — Команды",
+            "HelpConfig": "<strong>/lcm</strong> или <strong>/lcm config</strong>: открывает настройки коммуникатора.",
+            "HelpLog": "<strong>/lcm log</strong> или <strong>/lcm history</strong>: открывает журнал сообщений.",
+            "HelpSend": "<strong>/lcm send [Персонаж] | [Сообщение]</strong>: быстро отправляет сообщение. Вертикальная черта (|) отделяет имя персонажа от текста.",
+            "HelpHelp": "<strong>/lcm help</strong>: показывает эту справку.",
+            "Unknown": "Lancer Communicator: неизвестная команда \"{cmd}\". Введите \"/lcm help\" для справки.",
+            "SendUsage": "Lancer Communicator: укажите сообщение. Формат: /lcm send [Персонаж] | [Сообщение]",
+            "EmptyMessage": "Lancer Communicator: сообщение пустое."
         }
     }
 }

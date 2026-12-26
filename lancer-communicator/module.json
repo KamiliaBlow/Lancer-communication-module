@@ -3,7 +3,7 @@
     "name": "lancer-communicator",
     "title": "Lancer Communicator",
     "description": "NPC Communicator for Lancer RPG | Коммуникатор NPC для Lancer RPG",
-    "version": "0.7.1.1",
+    "version": "0.8.0.0",
     "languages": [
         {
             "lang": "en",
@@ -21,11 +21,9 @@
             "path": "lang/pt.json"
         }
     ],
-    "minimumCoreVersion": "12",
-    "compatibleCoreVersion": "13",
     "compatibility": {
-        "minimum": 12,
-        "verified": 13
+        "minimum": 13,
+        "verified": 14
     },
     "authors": [
         {
@@ -41,5 +39,5 @@
     ],
     "url": "https://github.com/KamiliaBlow/Lancer-communication-module",
     "manifest": "https://raw.githubusercontent.com/KamiliaBlow/Lancer-communication-module/main/lancer-communicator/module.json",
-    "download": "https://github.com/KamiliaBlow/Lancer-communication-module/archive/refs/tags/v0.7.1.1.zip"
+    "download": "https://github.com/KamiliaBlow/Lancer-communication-module/archive/refs/tags/v0.8.0.0.zip"
 }
