@@ -5,7 +5,8 @@ import { MODULE_ID } from './communicator.js';
 
 export function registerSettings() {
     const MODULE = MODULE_ID;
-    const t = game.i18n.localize;
+    // Обёртка обязательна: localize читает this.translations и без привязки к game.i18n падает
+    const t = key => game.i18n.localize(key);
 
     // ─── Настройки для пользователей ─────────────────────────────
 
